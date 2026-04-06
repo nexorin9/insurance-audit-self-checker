@@ -1,0 +1,176 @@
+# DRG/DIP分组规则配置
+# 用于检测DRG/DIP入组异常行为
+
+rule_set:
+  name: DRG分组检测
+  code: DRG
+  version: "1.0"
+  description: |
+    DRG（疾病诊断相关分组）和DIP（病种分值付费）是医保支付的重要方式。
+    本规则检测医嘱与诊断不匹配、入组异常等问题：
+    - 主诊断与手术操作不匹配
+    - 歧义组检测（MDC与ADRG不匹配）
+    - 入组异常（诊断与分组结果不符）
+    - 高倍率/低倍率病例检测
+    - QY病例（歧义组）检测
+
+rules:
+  # 规则1：主诊断与手术操作匹配性
+  - id: DRG001
+    name: 主诊断与手术操作不匹配检测
+    enabled: true
+    priority: high
+    parameters:
+      # ADRG与主要手术/操作的对应关系（简化示例）
+      adrg_surgery_map:
+        QB1:  # 神经系统手术
+          - 01.0-01.9  # 颅脑手术编码范围
+          - 03.0-03.9  # 脊髓手术编码范围
+        KB1:  # 消化系统手术
+          - 42.0-54.9  # 胃肠道手术编码范围
+        JA1:  # 女性生殖系统手术
+          - 65.0-71.9  # 女性生殖器手术编码范围
+      mismatch_action: flag  # flag=标记, reject=拒绝入组
+    conditions:
+      - type: surgery_diagnosis_mismatch
+        diagnosis_field: main_diagnosis_code
+        surgery_field: surgery_code
+        check: adrg_compatibility
+      - type: major_surgery_without_indication
+        surgery_code_field: surgery_code
+        diagnosis_code_field: main_diagnosis_code
+    thresholds:
+      min_violation_score: 0.85
+    legal_reference: |
+      DRG分组方案
+      《医疗保障疾病诊断相关分组（DRG）分组方案》
+
+  # 规则2：歧义组检测
+  - id: DRG002
+    name: 歧义组（QY组）检测
+    enabled: true
+    priority: high
+    parameters:
+      qy_action: manual_review  # 歧义组需要人工审核
+      qy_codes:
+        # 常见导致歧义的诊断/手术组合
+        - code: MDC.99
+          description: 无法进入任何MDC
+        - code: ADRG.99
+          description: 无法进入任何ADRG
+        - code: 0000
+          description: 分组失败
+    conditions:
+      - type: qy_case
+        field: drg_code
+        qy_patterns: ["MDC.*99", "ADRG.*99", "0000"]
+      - type: mdc_mismatch
+        mdc_field: mdc_code
+        diagnosis_fields: [main_diagnosis, secondary_diagnoses]
+    thresholds:
+      min_violation_score: 1
+    legal_reference: |
+      DRG分组规则中歧义组的定义
+      歧义组病例需组织专家审核
+
+  # 规则3：入组异常检测
+  - id: DRG003
+    name: DRG入组结果异常检测
+    enabled: true
+    priority: medium
+    parameters:
+      check_consistency: true
+      outlier_threshold: 2.0  # 费用超出平均值2倍视为异常
+    conditions:
+      - type: drg_diagnosis_mismatch
+        drg_code_field: drg_code
+        diagnosis_field: main_diagnosis_code
+      - type: cost_outlier
+        field: total_cost
+        method: iqr  # 四分位距法
+        threshold: 2.0
+      - type: length_of_stay_outlier
+        field: days
+        method: drg_average
+        threshold: 2.0
+    thresholds:
+      min_violation_score: 0.7
+    legal_reference: |
+      DRG付费相关规定
+      费用异常病例的处理办法
+
+  # 规则4：高倍率/低倍率病例检测
+  - id: DRG004
+    name: 高倍率与低倍率病例检测
+    enabled: true
+    priority: medium
+    parameters:
+      high_rate_threshold: 2.0  # 医疗总费用高于DRG支付标准2倍
+      low_rate_threshold: 0.5   # 医疗总费用低于DRG支付标准50%
+      # 倍率计算：(医疗总费用 - DRG支付标准) / DRG支付标准
+    conditions:
+      - type: high_cost_case
+        calculation: (actual_cost - drg_payment) / drg_payment
+        operator: greater_than
+        threshold: 2.0
+      - type: low_cost_case
+        calculation: (actual_cost - drg_payment) / drg_payment
+        operator: less_than
+        threshold: 0.5
+    thresholds:
+      high_rate_violation_score: 0.9
+      low_rate_violation_score: 0.7
+    legal_reference: |
+      DRG/DIP付费相关规定
+      高倍率病例申请结算办法
+      低倍率病例的审核标准
+
+  # 规则5：诊断与主手术不匹配
+  - id: DRG005
+    name: 诊断系统与手术系统不匹配
+    enabled: true
+    priority: medium
+    parameters:
+      # MDC与ADRG的对应关系（简化示例）
+      mdc_adrg_map:
+        MDC01: [QB1, QB2, QB3]  # 神经系统
+        MDC06: [KB1, KB2, KB3]  # 消化系统
+        MDC08: [JB1, JB2, JB3]  # 肌肉骨骼系统
+      strict_mode: false  # 严格模式下完全匹配
+    conditions:
+      - type: mdc_adrg_inconsistency
+        mdc_field: mdc_code
+        adrg_field: adrg_code
+      - type: major_surgery_in_wrong_mdc
+        surgery_code_field: surgery_code
+        mdc_field: mdc_code
+    thresholds:
+      min_violation_score: 0.75
+    exemptions:
+      - type: multi_system_surgery
+        reason: 涉及多个系统的复杂手术
+      - type: emergency_surgery
+        reason: 急诊手术的特殊处理
+    legal_reference: |
+      CHS-DRG分组方案
+      各省市DRG/DIP技术规范
+
+# 统计参数
+statistics:
+  qy_rate_alert_threshold: 0.05  # 歧义组比例超过5%告警
+  high_rate_alert_threshold: 0.10
+  low_rate_alert_threshold: 0.15
+  per_department_drg_threshold: 0.12
+
+# 输出配置
+output:
+  include_patient_info: true
+  include_drg_details: true
+  include_cost_breakdown: true
+  include_comparison_with_avg: true
+  risk_level_mapping:
+    DRG001: high
+    DRG002: high
+    DRG003: medium
+    DRG004: medium
+    DRG005: medium

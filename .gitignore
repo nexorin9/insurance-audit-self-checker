@@ -1,0 +1,48 @@
+# Environment
+.env
+venv/
+.venv/
+node_modules/
+
+# Build and distribution
+target/
+dist/
+build/
+coverage/
+*.egg-info/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Data files (keep sample data, remove generated)
+data/test_*.csv
+data/output/
+output/
+
+# OS files
+.DS_Store
+Thumbs.db
+*.bak
+
+# Project specific
+score.json
+*.dbg
+*.dbg.py

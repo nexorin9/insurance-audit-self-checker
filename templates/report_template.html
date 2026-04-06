@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医保规则逆向自检报告</title>
+    <link rel="stylesheet" href="static/report.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 报告头部 -->
+        <div class="report-header">
+            <h1><span class="icon">🏥</span> 医保规则逆向自检报告</h1>
+            <div class="report-meta">
+                <span>📅 检测时间: {{ detection_time }}</span>
+                <span>⚙️ 风险评分: {{ risk_score }}</span>
+                <span>📊 违规总数: {{ total_violations }}</span>
+            </div>
+        </div>
+
+        <!-- 汇总卡片 -->
+        <div class="summary-grid">
+            <div class="summary-item {{ 'danger' if total_violations > 0 else '' }}">
+                <div class="summary-value">{{ total_violations }}</div>
+                <div class="summary-label">总违规数</div>
+            </div>
+            <div class="summary-item warning">
+                <div class="summary-value">¥{{ "{:,.2f}".format(total_amount) }}</div>
+                <div class="summary-label">涉及总金额</div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-value">{{ risk_score }}</div>
+                <div class="summary-label">风险评分</div>
+            </div>
+        </div>
+
+        <!-- 违规类型分布 -->
+        {% if violations_by_type %}
+        <div class="card">
+            <div class="card-title"><span class="icon">📈</span> 违规类型分布</div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>违规类型</th>
+                            <th>数量</th>
+                            <th>占比</th>
+                            <th>分布</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for vtype, count in violations_by_type.items() %}
+                        <tr>
+                            <td><span class="type-badge type-{{ vtype }}">{{ type_names.get(vtype, vtype) }}</span></td>
+                            <td>{{ count }}</td>
+                            <td>{{ "%.1f"|format(count / total_violations * 100) }}%</td>
+                            <td>
+                                <div class="bar-chart">
+                                    <div class="bar-item">
+                                        <div class="bar-label">{{ type_names.get(vtype, vtype) }}</div>
+                                        <div class="bar-track">
+                                            <div class="bar-fill" style="width: {{ "%.0f"|format(count / total_violations * 100) }}%; background: {{ type_colors.get(vtype, '#666') }};"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 风险等级分布 -->
+        {% if violations_by_risk %}
+        <div class="card">
+            <div class="card-title"><span class="icon">⚠️</span> 风险等级分布</div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>风险等级</th>
+                            <th>数量</th>
+                            <th>占比</th>
+                            <th>分布</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for level, count in violations_by_risk.items() %}
+                        <tr>
+                            <td><span class="risk-badge risk-{{ level }}">{{ level_names.get(level, level) }}</span></td>
+                            <td>{{ count }}</td>
+                            <td>{{ "%.1f"|format(count / total_violations * 100) }}%</td>
+                            <td>
+                                <div class="bar-chart">
+                                    <div class="bar-item">
+                                        <div class="bar-label">{{ level_names.get(level, level) }}</div>
+                                        <div class="bar-track">
+                                            <div class="bar-fill" style="width: {{ "%.0f"|format(count / total_violations * 100) }}%; background: {{ risk_colors.get(level, '#666') }};"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 科室违规排名 -->
+        {% if department_summary %}
+        <div class="card">
+            <div class="card-title"><span class="icon">🏆</span> 科室违规排名</div>
+            <div class="department-ranking">
+                {% for dept in department_summary[:10] %}
+                <div class="dept-card {{ 'serious' if dept.serious_count > 0 else '' }}">
+                    <div class="dept-header">
+                        <span class="dept-name">{{ dept.department }}</span>
+                        <span class="dept-rank">{{ loop.index }}</span>
+                    </div>
+                    <div class="dept-stats">
+                        <div class="dept-stat">
+                            <span class="dept-stat-label">违规数</span>
+                            <span class="dept-stat-value">{{ dept.total_violations }}</span>
+                        </div>
+                        <div class="dept-stat">
+                            <span class="dept-stat-label">风险评分</span>
+                            <span class="dept-stat-value">{{ "%.1f"|format(dept.risk_score) }}</span>
+                        </div>
+                        <div class="dept-stat">
+                            <span class="dept-stat-label">涉及金额</span>
+                            <span class="dept-stat-value">¥{{ "{:,.2f}".format(dept.total_amount) }}</span>
+                        </div>
+                        <div class="dept-stat">
+                            <span class="dept-stat-label">严重/警告/提示</span>
+                            <span class="dept-stat-value">{{ dept.serious_count }}/{{ dept.warning_count }}/{{ dept.info_count }}</span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 违规详情列表 -->
+        {% if violations %}
+        <div class="card">
+            <div class="card-title"><span class="icon">📋</span> 违规详情 (共 {{ violations|length }} 条)</div>
+
+            {% for violation in violations %}
+            <div class="violation-item {{ violation.risk_level }}">
+                <div class="violation-header">
+                    <span class="violation-title">
+                        <span class="risk-badge risk-{{ violation.risk_level }}">{{ level_names.get(violation.risk_level, violation.risk_level) }}</span>
+                        <span class="type-badge type-{{ violation.violation_type }}">{{ type_names.get(violation.violation_type, violation.violation_type) }}</span>
+                    </span>
+                    <div class="violation-meta">
+                        <span>👤 {{ violation.patient_id }}</span>
+                        <span>🏥 {{ violation.department }}</span>
+                        {% if violation.amount > 0 %}
+                        <span class="violation-amount">💰 ¥{{ "{:,.2f}".format(violation.amount) }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="violation-desc">
+                    <strong>{{ violation.rule_name or violation.rule_id }}</strong>: {{ violation.description }}
+                </div>
+                {% if violation.details %}
+                <div class="violation-details">
+                    {% for key, value in violation.details.items() %}
+                    <span>{{ key }}: {{ value }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card">
+            <div class="card-title">✅ 检测结果</div>
+            <div class="empty-state">
+                <span class="icon">🎉</span>
+                <p>未检测到违规记录！</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 页脚 -->
+        <div class="report-footer">
+            <p>医保规则逆向自检系统 | 生成时间: {{ generation_time }}</p>
+            <p class="disclaimer">本报告仅供内部参考，不作为正式稽核依据</p>
+        </div>
+    </div>
+</body>
+</html>

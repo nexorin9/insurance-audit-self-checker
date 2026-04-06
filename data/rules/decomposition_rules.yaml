@@ -1,0 +1,92 @@
+# 分解住院规则配置
+# 用于检测同一患者同病种短期内多次入院的违规行为
+
+rule_set:
+  name: 分解住院检测
+  code: DECOMPOSITION
+  version: "1.0"
+  description: |
+    分解住院是指同一患者因同一诊断或相同疾病在短期内多次入院，
+    旨在规避单次住院费用上限或分解住院次数以增加医保支出。
+    本规则检测30天内同病种二次入院的情况。
+
+rules:
+  # 规则1：30天内同诊断二次入院
+  - id: DEC001
+    name: 分解住院时间窗口检测
+    enabled: true
+    priority: high
+    parameters:
+      time_window_days: 30
+      diagnosis_match_type: exact  # exact=精确匹配, similar=相似匹配, icd10_category=ICD10分类
+    conditions:
+      - type: time_window
+        field: admission_date
+        days: 30
+      - type: diagnosis_match
+        field: main_diagnosis_code
+        match_type: exact
+    thresholds:
+      min_violation_score: 1
+    legal_reference: |
+      《基本医疗保险定点医疗机构服务协议》
+      第XX条：禁止分解住院
+
+  # 规则2：诊断相似度辅助判定
+  - id: DEC002
+    name: 诊断相似度检测
+    enabled: true
+    priority: medium
+    parameters:
+      similarity_threshold: 0.85  # 诊断编码相似度阈值
+      time_window_days: 60  # 更宽的时间窗口
+    conditions:
+      - type: diagnosis_similarity
+        field: main_diagnosis_code
+        threshold: 0.85
+      - type: time_window
+        field: admission_date
+        days: 60
+    thresholds:
+      min_violation_score: 0.8
+    legal_reference: |
+      同一疾病诊断编码（前3位）相同视为同病种
+
+  # 规则3：出院后短时间内再入院
+  - id: DEC003
+    name: 出院短期内再入院检测
+    enabled: true
+    priority: high
+    parameters:
+      discharge_readmission_days: 7  # 出院后7天内再入院
+    conditions:
+      - type: discharge_readmission
+        field: admission_date
+        days: 7
+      - type: discharge_status
+        field: discharge_status
+        values: [治愈, 好转]  # 非危重患者
+    thresholds:
+      min_violation_score: 1
+    exemptions:
+      - type: planned_readmission
+        reason: 计划内二次入院（手术等）
+      - type: complication
+        reason: 术后并发症需要再次入院
+    legal_reference: |
+      医保稽核重点关注：出院7天内非计划再入院
+
+# 统计参数
+statistics:
+  violation_rate_alert_threshold: 0.15  # 违规率超过15%告警
+  per_department_threshold: 0.20  # 科室分解住院率超过20%告警
+
+# 输出配置
+output:
+  include_patient_info: true
+  include_diagnosis_details: true
+  include_treatment_details: false
+  risk_level_mapping:
+    DEC001: high
+    DEC002: medium
+    DEC003: high

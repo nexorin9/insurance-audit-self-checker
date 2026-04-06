@@ -1,0 +1,162 @@
+# 计费异常规则配置
+# 用于检测医疗服务项目计费异常行为
+
+rule_set:
+  name: 计费异常检测
+  code: BILLING
+  version: "1.0"
+  description: |
+    计费异常是指在医疗服务过程中，违反医保收费政策的行为，包括：
+    - 数量异常：计费数量超过合理范围
+    - 时间矛盾：计费时间与住院时间、医嘱时间存在矛盾
+    - 收费标准不符：收费标准与医保规定不符
+    - 重复计费：同一项目多次计费
+    - 分解计费：将一个收费项目分解为多个项目计费
+
+rules:
+  # 规则1：单日计费数量异常
+  - id: BILL001
+    name: 单日服务项目计费数量异常检测
+    enabled: true
+    priority: high
+    parameters:
+      # 每种服务类型的合理单日上限
+      service_limits:
+        注射类: 4  # 每日最多4次注射
+        换药类: 3  # 每日最多3次换药
+        检验类: 2  # 每日最多2次同类检验
+        检查类: 1  # 每日最多1次同类大型检查
+        手术操作: 1  # 每日最多1次手术
+        护理类: 3  # 每日最多3次护理操作
+      tolerance_rate: 0.2  # 容差20%（考虑特殊情况）
+    conditions:
+      - type: daily_service_count
+        field: service_date
+        aggregate_by: service_item_code
+        max: service_limits
+      - type: quantity_abnormal
+        field: quantity
+        threshold: upper_percentile_99
+    thresholds:
+      min_violation_score: 0.8
+    legal_reference: |
+      《全国医疗服务价格项目规范》
+      医保稽核中的计费数量上限规定
+
+  # 规则2：计费时间矛盾检测
+  - id: BILL002
+    name: 计费时间矛盾检测
+    enabled: true
+    priority: high
+    parameters:
+      time_window_minutes: 5  # 时间窗口容差
+    conditions:
+      - type: billing_before_admission
+        billing_date_field: service_date
+        admission_date_field: admission_date
+      - type: billing_after_discharge
+        billing_date_field: service_date
+        discharge_date_field: discharge_date
+      - type: service_before_order
+        service_date_field: service_date
+        order_date_field: order_date
+      - type: service_after_execution
+        service_date_field: service_date
+        execution_date_field: execution_date
+    exemptions:
+      - type: emergency_service
+        reason: 急诊情况下的事后补录
+      - type: cross_midnight_service
+        reason: 跨午夜连续服务（如ICU监测）
+    thresholds:
+      min_violation_score: 1
+    legal_reference: |
+      医保稽核：计费时间必须在住院期间内
+
+  # 规则3：收费标准不符检测
+  - id: BILL003
+    name: 收费标准不符检测
+    enabled: true
+    priority: medium
+    parameters:
+      price_tolerance: 0  # 不允许价格偏差
+    conditions:
+      - type: price_mismatch
+        field: unit_price
+        reference: standard_price
+      - type: level_mismatch
+        field: hospital_level
+        required_for_service: true
+    standard_price_reference:
+      # 应从医保收费标准数据库读取
+      # 此处为示例格式
+      format: yaml_reference
+      source: national_service_price_catalog
+    thresholds:
+      min_violation_score: 0.9
+    legal_reference: |
+      《全国医疗服务价格项目规范》
+      各省医疗服务价格调整文件
+
+  # 规则4：重复计费检测
+  - id: BILL004
+    name: 重复计费检测
+    enabled: true
+    priority: critical
+    parameters:
+      same_day_tolerance: 0  # 不允许同项目同日重复
+      similar_service_window: 4  # 4小时内相似服务视为重复
+    conditions:
+      - type: exact_duplicate
+        fields: [patient_id, service_item_code, service_date]
+      - type: similar_duplicate
+        fields: [patient_id, service_category, service_date]
+        time_window_hours: 4
+    thresholds:
+      min_violation_score: 1
+    legal_reference: |
+      医保稽核重点：禁止重复计费
+
+  # 规则5：项目分解计费检测
+  - id: BILL005
+    name: 项目分解计费检测
+    enabled: true
+    priority: high
+    parameters:
+      decomposition_indicators:
+        - type: component_billed_separately
+          parent_service: 手术
+          components: [材料, 药品, 器械]
+        - type: step_billed_separately
+          service: 检查
+          steps: [准备, 实施, 报告]
+    conditions:
+      - type: service_bundle_violation
+        field: service_item_code
+      - type: unbundle_detection
+        patient_id_field: patient_id
+        date_field: service_date
+    thresholds:
+      min_violation_score: 0.95
+    legal_reference: |
+      《医疗服务价格项目规范》
+      禁止将打包项目分解计费
+
+# 统计参数
+statistics:
+  violation_rate_alert_threshold: 0.08
+  per_department_threshold: 0.12
+  per_service_category_threshold: 0.15
+  amount_threshold_yuan: 10000  # 单次违规金额超万元告警
+
+# 输出配置
+output:
+  include_patient_info: true
+  include_service_details: true
+  include_billing_amount: true
+  risk_level_mapping:
+    BILL001: high
+    BILL002: high
+    BILL003: medium
+    BILL004: critical
+    BILL005: high

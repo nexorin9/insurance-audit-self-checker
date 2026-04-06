@@ -1,0 +1,153 @@
+# 限制用药规则配置
+# 用于检测药品的医保支付限制条件是否被满足
+
+rule_set:
+  name: 限制用药检测
+  code: DRUG
+  version: "1.0"
+  description: |
+    医保药品目录对部分药品设置了支付限制条件，包括：
+    - 适应症限定：特定诊断才可报销
+    - 用法用量限制：单次剂量、疗程天数限制
+    - 联用禁忌：部分药品不可与其他药品同时使用
+    - 医疗机构级别限制：部分药品只能在特定级别医疗机构使用
+
+rules:
+  # 规则1：适应症限定检测
+  - id: DRUG001
+    name: 药品适应症限定检测
+    enabled: true
+    priority: high
+    parameters:
+      match_type: exact_or_similar  # 精确匹配或相似诊断
+      similarity_threshold: 0.80
+    conditions:
+      - type: drug_restricted_indication
+        field: drug_code
+        reference: national_drug_list
+      - type: diagnosis_match
+        field: diagnosis_code
+        required: true
+    drug_categories:
+      # 示例：限制药品类别（实际应从医保药品目录读取）
+      - code: XA01
+        name: 口腔科用药
+        restricted_diagnoses:
+          - J02.900: 口腔真菌感染
+          - K05.300: 牙周脓肿
+      - code: XB01AB
+        name: 肝素类抗凝药
+        restricted_diagnoses:
+          - I80.100: 股静脉血栓形成
+          - I82.400: 急性肺栓塞
+    thresholds:
+      min_violation_score: 1
+    legal_reference: |
+      《国家基本医疗保险、工伤保险和生育保险药品目录》
+      关于限定支付条件的相关规定
+
+  # 规则2：用法用量限制检测
+  - id: DRUG002
+    name: 药品用法用量限制检测
+    enabled: true
+    priority: high
+    parameters:
+      dose_tolerance: 0.1  # 剂量容差10%
+      duration_tolerance: 1  # 疗程容差1天
+    conditions:
+      - type: dosage_limit
+        fields: [single_dose, daily_dose, course_days]
+        check: range
+      - type: max_single_dose
+        field: single_dose
+      - type: max_daily_dose
+        field: daily_dose
+      - type: max_course_days
+        field: course_days
+    drug_rules:
+      # 示例药品剂量限制
+      - drug_code: XXXX001
+        drug_name: 某限制药品
+        max_single_dose: 100  # mg
+        max_daily_dose: 200   # mg/天
+        max_course_days: 7    # 天
+        unit: mg
+      - drug_code: XXXX002
+        drug_name: 另一限制药品
+        max_single_dose: 50
+        max_daily_dose: 150
+        max_course_days: 14
+        unit: mg
+    thresholds:
+      min_violation_score: 0.9
+    legal_reference: |
+      药品说明书中的用法用量要求
+      医保支付限制中的疗程限制
+
+  # 规则3：联用禁忌检测
+  - id: DRUG003
+    name: 药品联用禁忌检测
+    enabled: true
+    priority: critical
+    parameters:
+      check_window_hours: 24  # 24小时内同时使用视为联用
+    conditions:
+      - type: drug_interaction
+        field: drug_codes
+        check: mutual_exclusion
+    contraindicated_combinations:
+      # 示例：禁忌联用组合
+      - drugs: [drug_A, drug_B]
+        reason: 两药联用增加出血风险
+        severity: critical
+      - drugs: [drug_C, drug_D]
+        reason: 两药联用增加肝肾毒性
+        severity: high
+      - drugs: [drug_E, drug_F]
+        reason: 药效相互抵消
+        severity: medium
+    thresholds:
+      min_violation_score: 1
+    legal_reference: |
+      《药品说明书》
+      《药典》中的配伍禁忌
+      医保监控规则
+
+  # 规则4：药品使用权限检测
+  - id: DRUG004
+    name: 医疗机构药品使用权限检测
+    enabled: true
+    priority: medium
+    parameters:
+      hospital_level_required: 3  # 三级医院
+    conditions:
+      - type: hospital_level
+        field: hospital_level
+        required: 3
+      - type: drug_restricted_level
+        field: drug_code
+        reference: national_drug_list
+    thresholds:
+      min_violation_score: 0.8
+    exemptions:
+      - type: special_circumstance
+        approved_by: 医保办
+    legal_reference: |
+      部分药品限定二级及以上医疗机构使用
+
+# 统计参数
+statistics:
+  violation_rate_alert_threshold: 0.10
+  per_department_threshold: 0.15
+  per_drug_threshold: 0.20
+
+# 输出配置
+output:
+  include_patient_info: true
+  include_prescription_details: true
+  include_diagnosis_details: true
+  risk_level_mapping:
+    DRUG001: high
+    DRUG002: high
+    DRUG003: critical
+    DRUG004: medium

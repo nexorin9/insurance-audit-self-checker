@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  insurance-audit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: insurance-audit-self-checker
+    volumes:
+      # 挂载数据目录，支持从宿主机修改规则和数据
+      - ./data:/app/data
+      # 挂载输出目录，报告直接保存在宿主机
+      - ./output:/app/output
+      # 挂载日志目录
+      - ./logs:/app/logs
+    environment:
+      - PYTHONPATH=/app
+    working_dir: /app
+    # 交互模式，方便调试
+    stdin_open: true
+    tty: true
+    # 使用示例（直接执行检查）
+    command: python -m src.cli check --data data/sample_patients.csv --rules data/rules/ --output output/
+
+  # 快速演示模式 - 生成示例数据
+  demo-data:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: insurance-audit-demo-data
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+    working_dir: /app
+    command: python -m src.cli simulate --count 50 --output data/demo_sample.csv
+    profiles:
+      - demo
+
+  # HTML报告预览模式
+  demo-report:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: insurance-audit-demo-report
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+    working_dir: /app
+    command: python -m src.cli check --data data/sample_patients.csv --rules data/rules/ --output output/ --format html
+    profiles:
+      - demo
+
+  # 开发模式 - 交互式Python shell
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: insurance-audit-dev
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./logs:/app/logs
+    environment:
+      - PYTHONPATH=/app
+    working_dir: /app
+    command: python -i
+    profiles:
+      - dev

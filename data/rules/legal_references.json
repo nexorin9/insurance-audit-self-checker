@@ -1,0 +1,392 @@
+{
+  "meta": {
+    "version": "1.0",
+    "last_updated": "2026-04-06",
+    "description": "医保规则逆向自检系统 - 规则与法规映射表",
+    "sources": [
+      "《基本医疗保险定点医疗机构服务协议》",
+      "《国家基本医疗保险、工伤保险和生育保险药品目录》",
+      "《全国医疗服务价格项目规范》",
+      "《医疗保障疾病诊断相关分组（DRG）分组方案》",
+      "《CHS-DRG分组方案》",
+      "《国家医疗保障疾病诊断相关分组（DRG）技术规范》",
+      "《医疗保障按病种分值付费（DIP）技术规范》",
+      "各省、市 DRG/DIP 付费改革实施方案"
+    ]
+  },
+  "rule_mappings": {
+    "DEC001": {
+      "rule_name": "分解住院时间窗口检测",
+      "category": "分解住院",
+      "legal_references": [
+        {
+          "title": "《基本医疗保险定点医疗机构服务协议》",
+          "article": "第XX条",
+          "content": "禁止分解住院：同一患者因同一诊断或相同疾病在短期内多次入院，视为分解住院违规",
+          "description": "分解住院认定标准"
+        },
+        {
+          "title": "《国家医疗保障基金使用监督管理条例》",
+          "article": "第二十五条",
+          "content": "定点医疗机构不得分解住院、挂床住院，不得违反诊疗规范过度诊疗、过度检查",
+          "description": "医保基金使用规范"
+        }
+      ],
+      "punishment": "追回违规费用，视情节处以1-5倍罚款",
+      "severity": "high"
+    },
+    "DEC002": {
+      "rule_name": "诊断相似度检测",
+      "category": "分解住院",
+      "legal_references": [
+        {
+          "title": "《基本医疗保险定点医疗机构服务协议》",
+          "article": "第XX条",
+          "content": "同一疾病诊断编码（前三位）相同视为同病种",
+          "description": "同病种认定标准"
+        }
+      ],
+      "punishment": "按分解住院处理",
+      "severity": "medium"
+    },
+    "DEC003": {
+      "rule_name": "出院短期内再入院检测",
+      "category": "分解住院",
+      "legal_references": [
+        {
+          "title": "《国家医疗保障疾病诊断相关分组（DRG）技术规范》",
+          "article": "第七章",
+          "content": "出院7天内非计划再入院是重点监控指标，视为分解住院可疑行为",
+          "description": "再入院率监控"
+        },
+        {
+          "title": "《医院等级评审标准》",
+          "article": "相关条款",
+          "content": "再入院率是医院质量控制重要指标，短期内非计划再入院需进行原因分析",
+          "description": "医院质量监控"
+        }
+      ],
+      "punishment": "需提供正当理由，否则按分解住院处理",
+      "severity": "high"
+    },
+    "DRUG001": {
+      "rule_name": "药品适应症限定检测",
+      "category": "限制用药",
+      "legal_references": [
+        {
+          "title": "《国家基本医疗保险、工伤保险和生育保险药品目录》",
+          "article": "凡例",
+          "content": "部分药品限定支付条件，包括适应症限定、疗程限制、医疗机构级别限制等",
+          "description": "药品医保支付限定条件"
+        },
+        {
+          "title": "《医保药品目录调整工作方案》",
+          "article": "相关条款",
+          "content": "限定支付的药品须满足相应适应症条件方可纳入医保报销范围",
+          "description": "药品报销条件"
+        }
+      ],
+      "punishment": "超出适应症使用的费用医保不予支付，由医院承担",
+      "severity": "high"
+    },
+    "DRUG002": {
+      "rule_name": "药品用法用量限制检测",
+      "category": "限制用药",
+      "legal_references": [
+        {
+          "title": "《药品管理法》",
+          "article": "第七十二条",
+          "content": "医疗机构应当遵循药品临床应用指导原则，合理用药",
+          "description": "临床用药原则"
+        },
+        {
+          "title": "《国家基本医疗保险、工伤保险和生育保险药品目录》",
+          "article": "凡例",
+          "content": "部分药品有用法用量限制，超出限定疗程或剂量不予支付",
+          "description": "用法用量限制"
+        }
+      ],
+      "punishment": "超出部分的费用由开方医疗机构承担",
+      "severity": "high"
+    },
+    "DRUG003": {
+      "rule_name": "药品联用禁忌检测",
+      "category": "限制用药",
+      "legal_references": [
+        {
+          "title": "《药典》",
+          "article": "凡例/配伍禁忌",
+          "content": "部分药品存在配伍禁忌，不可同时使用",
+          "description": "配伍禁忌规定"
+        },
+        {
+          "title": "《药品说明书》",
+          "article": "禁忌项",
+          "content": "药品说明书中明确列出的联用禁忌须严格执行",
+          "description": "用药安全保障"
+        }
+      ],
+      "punishment": "因联用禁忌导致的不良反应费用自理，严重者追究医疗责任",
+      "severity": "critical"
+    },
+    "DRUG004": {
+      "rule_name": "医疗机构药品使用权限检测",
+      "category": "限制用药",
+      "legal_references": [
+        {
+          "title": "《国家基本医疗保险、工伤保险和生育保险药品目录》",
+          "article": "凡例",
+          "content": "部分药品限定二级及以上医疗机构使用",
+          "description": "医疗机构级别限制"
+        },
+        {
+          "title": "《处方管理办法》",
+          "article": "相关条款",
+          "content": "不同级别医疗机构处方权限不同，需严格执行",
+          "description": "处方权限管理"
+        }
+      ],
+      "punishment": "越权使用药品的费用由医疗机构承担",
+      "severity": "medium"
+    },
+    "BILL001": {
+      "rule_name": "单日服务项目计费数量异常检测",
+      "category": "计费异常",
+      "legal_references": [
+        {
+          "title": "《全国医疗服务价格项目规范》",
+          "article": "各项目说明",
+          "content": "各类医疗服务项目有明确的计价单位和计费上限",
+          "description": "医疗服务项目计价规范"
+        },
+        {
+          "title": "《医疗保障基金使用监督管理条例》",
+          "article": "第二十条",
+          "content": "定点医药机构应当执行约定的医疗服务价格，不得自立项目、分解项目收费",
+          "description": "收费规范"
+        }
+      ],
+      "punishment": "超出上限部分的费用予以扣减，并处1-3倍罚款",
+      "severity": "high"
+    },
+    "BILL002": {
+      "rule_name": "计费时间矛盾检测",
+      "category": "计费异常",
+      "legal_references": [
+        {
+          "title": "《医疗保障基金使用监督管理条例》",
+          "article": "相关条款",
+          "content": "医疗服务项目计费时间必须在住院期间内",
+          "description": "计费时间规范"
+        },
+        {
+          "title": "《全国医疗服务价格项目规范》",
+          "article": "总则",
+          "content": "收费时间应与实际服务时间一致，不得虚假计费",
+          "description": "收费真实性要求"
+        }
+      ],
+      "punishment": "时间矛盾的费用不纳入医保支付，视为骗保嫌疑",
+      "severity": "high"
+    },
+    "BILL003": {
+      "rule_name": "收费标准不符检测",
+      "category": "计费异常",
+      "legal_references": [
+        {
+          "title": "《全国医疗服务价格项目规范》",
+          "article": "各省市价格调整文件",
+          "content": "医疗服务项目收费标准须按当地医保部门公布的标准执行",
+          "description": "收费标准执行"
+        },
+        {
+          "title": "《医疗保障基金使用监督管理条例》",
+          "article": "第二十条",
+          "content": "定点医药机构应当执行约定的医疗服务价格，不得自立项目、分解项目收费",
+          "description": "禁止自立项目收费"
+        }
+      ],
+      "punishment": "违规收取的费用予以追回，并处1-5倍罚款",
+      "severity": "medium"
+    },
+    "BILL004": {
+      "rule_name": "重复计费检测",
+      "category": "计费异常",
+      "legal_references": [
+        {
+          "title": "《医疗保障基金使用监督管理条例》",
+          "article": "第十五条",
+          "content": "定点医药机构不得重复收费",
+          "description": "禁止重复收费"
+        },
+        {
+          "title": "《全国医疗服务价格项目规范》",
+          "article": "总则",
+          "content": "同一医疗服务项目不得在同一患者身上多次计费",
+          "description": "计费唯一性"
+        }
+      ],
+      "punishment": "重复收取的费用予以追回，并处2-5倍罚款",
+      "severity": "critical"
+    },
+    "BILL005": {
+      "rule_name": "项目分解计费检测",
+      "category": "计费异常",
+      "legal_references": [
+        {
+          "title": "《全国医疗服务价格项目规范》",
+          "article": "总则",
+          "content": "部分医疗服务项目为打包收费项目，不得分解计费",
+          "description": "打包项目不得分解"
+        },
+        {
+          "title": "《医疗保障基金使用监督管理条例》",
+          "article": "第二十条",
+          "content": "不得将打包收费项目分解为若干单独收费项目",
+          "description": "禁止分解收费"
+        }
+      ],
+      "punishment": "分解收取的费用予以追回，并处1-3倍罚款",
+      "severity": "high"
+    },
+    "DRG001": {
+      "rule_name": "主诊断与手术操作不匹配检测",
+      "category": "DRG分组异常",
+      "legal_references": [
+        {
+          "title": "《医疗保障疾病诊断相关分组（DRG）分组方案》",
+          "article": "分组原则",
+          "content": "DRG分组依据主要诊断和主要手术操作进行匹配",
+          "description": "DRG分组规则"
+        },
+        {
+          "title": "《CHS-DRG分组方案》",
+          "article": "ADRG与手术操作映射表",
+          "content": "不同系统/器官的手术操作有对应的ADRG分类，主诊断与手术应匹配",
+          "description": "诊断手术匹配要求"
+        }
+      ],
+      "punishment": "入组错误导致的费用差异由医疗机构承担",
+      "severity": "high"
+    },
+    "DRG002": {
+      "rule_name": "歧义组（QY组）检测",
+      "category": "DRG分组异常",
+      "legal_references": [
+        {
+          "title": "《国家医疗保障疾病诊断相关分组（DRG）技术规范》",
+          "article": "QY病例处理",
+          "content": "歧义组（QY组）病例需组织专家审核确定最终分组",
+          "description": "歧义组处理规范"
+        },
+        {
+          "title": "《CHS-DRG分组方案》",
+          "article": "歧义组定义",
+          "content": "无法进入任何MDC或ADRG的病例为歧义组病例",
+          "description": "歧义组定义"
+        }
+      ],
+      "punishment": "歧义组病例需专家评审，按评审结果结算",
+      "severity": "high"
+    },
+    "DRG003": {
+      "rule_name": "DRG入组结果异常检测",
+      "category": "DRG分组异常",
+      "legal_references": [
+        {
+          "title": "《DRG/DIP付费技术规范》",
+          "article": "费用异常病例处理",
+          "content": "费用异常（高倍率/低倍率）病例需额外审核",
+          "description": "异常费用处理"
+        },
+        {
+          "title": "《国家医疗保障DRG/DIP付费改革三年行动计划》",
+          "article": "相关条款",
+          "content": "建立费用异常病例评审机制",
+          "description": "异常病例管理"
+        }
+      ],
+      "punishment": "异常费用需提供充分说明，否则按规则重新结算",
+      "severity": "medium"
+    },
+    "DRG004": {
+      "rule_name": "高倍率与低倍率病例检测",
+      "category": "DRG分组异常",
+      "legal_references": [
+        {
+          "title": "《DRG/DIP付费技术规范》",
+          "article": "倍率病例处理",
+          "content": "高倍率病例（费用超过支付标准2倍及以上）可申请结算调整",
+          "description": "高倍率病例政策"
+        },
+        {
+          "title": "《DRG/DIP付费技术规范》",
+          "article": "低倍率病例处理",
+          "content": "低倍率病例（费用低于支付标准50%）需审核是否分解住院或医疗服务不足",
+          "description": "低倍率病例政策"
+        }
+      ],
+      "punishment": "高倍率病例需申请审批；低倍率病例可能触发分解住院调查",
+      "severity": "medium"
+    },
+    "DRG005": {
+      "rule_name": "诊断系统与手术系统不匹配",
+      "category": "DRG分组异常",
+      "legal_references": [
+        {
+          "title": "《CHS-DRG分组方案》",
+          "article": "MDC与ADRG对应关系",
+          "content": "每个MDC有对应的ADRG，手术操作应与主诊断所属MDC一致",
+          "description": "MDC-ADRG匹配规则"
+        },
+        {
+          "title": "《国家医疗保障疾病诊断相关分组（DRG）技术规范》",
+          "article": "分组逻辑",
+          "content": "主诊断与主要手术操作应属于同一解剖系统或相关系统",
+          "description": "诊断手术一致性要求"
+        }
+      ],
+      "punishment": "系统不匹配可能导致错误入组，影响结算",
+      "severity": "medium"
+    }
+  },
+  "reference_categories": {
+    "national": {
+      "name": "国家层面法规",
+      "priority": 1,
+      "documents": [
+        "《医疗保障基金使用监督管理条例》",
+        "《国家基本医疗保险、工伤保险和生育保险药品目录》",
+        "《全国医疗服务价格项目规范》",
+        "《医疗保障疾病诊断相关分组（DRG）分组方案》",
+        "《CHS-DRG分组方案》",
+        "《国家医疗保障疾病诊断相关分组（DRG）技术规范》",
+        "《医疗保障按病种分值付费（DIP）技术规范》",
+        "《药品管理法》",
+        "《处方管理办法》"
+      ]
+    },
+    "provincial": {
+      "name": "省级规定",
+      "priority": 2,
+      "documents": [
+        "各省 DRG/DIP 付费改革实施方案",
+        "省级医疗服务价格调整文件",
+        "省级医保监督管理办法"
+      ]
+    },
+    "local": {
+      "name": "统筹区规定",
+      "priority": 3,
+      "documents": [
+        "统筹区医保定点协议",
+        "统筹区补充规定"
+      ]
+    }
+  },
+  "usage_notes": {
+    "how_to_use": "本文件提供规则与法规的映射关系，在生成违规报告时可据此引用对应法规条款",
+    "report_integration": "在显示违规详情时，应同时显示对应的法规引用，帮助使用者了解违规依据",
+    "customization": "各统筹区可根据当地政策在rule_mappings中补充或覆盖省级/本地法规引用"
+  }
+}
